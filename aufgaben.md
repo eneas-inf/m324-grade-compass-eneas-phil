@@ -69,6 +69,8 @@ Für die folgenden Aufgaben wird die Applikation **Notenkompass** aus dem ZIP-Fi
 
     2. Was passiert, wenn eine Note für ein Fach erstellt wird, das gar nicht existiert? Schreibe einen Test, der das aktuelle Verhalten dokumentiert. Ist dieses Verhalten sinnvoll? Begründe. 
 
+        > Die Note wird ohne Fehler angenommen (**201**) und mit der unbekannten `subjectId` gespeichert (Test `GradeIntegrationTest.create_unknownSubject_isCurrentlyAcceptedAndStored`). Weder `GradeService` prüft, ob das Fach existiert, noch gibt es in der Datenbank einen Foreign Key von `grade.subject_id` auf `subject.id`. Das ist nicht sinnvoll: Es entstehen verwaiste Noten, die keinem Fach zugeordnet werden können, und Tippfehler des Clients bleiben unbemerkt. Auch beim Löschen eines Fachs bleiben dessen Noten zurück. Besser wäre, im Service mit `SubjectRepository.existsById` zu prüfen und **404** (bzw. **400**/**422**) zurückzugeben, zusätzlich abgesichert durch einen Foreign Key (z. B. `@ManyToOne` auf `Subject`).
+
 7. Tests optimieren
     1. Im `SubjectControllerTest` prüfen drei Tests ungültige Namen (leer, nur Leerzeichen, fehlend) mit demselben Ablauf. Fasse sie zu einem `@ParameterizedTest` zusammen. 
 
