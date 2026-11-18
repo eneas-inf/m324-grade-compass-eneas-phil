@@ -19,8 +19,23 @@ Für die folgenden Aufgaben wird die Applikation **Notenkompass** aus dem ZIP-Fi
 2. Test Coverage
     1. Binde JaCoCo in das `pom.xml` ein (siehe Kapitel [Software Tests](https://infmod.gitlab.io/m324/automation/swtest/index.html)). 
 
+        > `jacoco-maven-plugin` (Version 0.8.14) mit den Goals `prepare-agent` und `report` (Phase `test`) im `pom.xml` ergänzt. Nach `mvn test` liegt der Report unter `backend/target/site/jacoco/index.html`.
+
     2. Wie hoch sind die Line Coverage und die Branch Coverage der Packages `subject` und `grade`? 
+
+        > | Package   | Line Coverage             | Branch Coverage           |
+        > |-----------|---------------------------|---------------------------|
+        > | `subject` | 59.5 % (22 von 37 Zeilen) | 33.3 % (2 von 6 Branches) |
+        > | `grade`   | 89.5 % (34 von 38 Zeilen) | 83.3 % (5 von 6 Branches) |
+
     3. Welche Klassen und Methoden sind nicht abgedeckt? Notiere mindestens drei Stellen. 
+
+        > 1. `SubjectService.update`: komplett ungetestet (0 von 7 Zeilen, 0 von 2 Branches)
+        > 2. `SubjectService.delete`: komplett ungetestet (0 von 4 Zeilen, 0 von 2 Branches)
+        > 3. `SubjectController.update` und `SubjectController.delete`: die Endpoints `PUT` und `DELETE /api/subjects/{id}` werden nie aufgerufen
+        > 4. `GradeController.create` und `GradeController.list`: Es gibt keinen Controller- oder Integration-Test für `/api/grades`
+        > 5. `GradeService.create`: Der leere `catch`-Block (Zeile 37) wird nie erreicht, und ein Branch der Bedingung `value < 1 || value > 6` ist nicht abgedeckt
+        > 6. Setter `Subject.setName` und `Grade.setValue` werden nie aufgerufen
 
 3. Unit Tests für `SubjectService`\
     Die Methoden `update` und `delete` des `SubjectService` sind nicht getestet. Schreibe dafür Unit Tests mit JUnit und Mockito: 
