@@ -108,7 +108,7 @@ Für die folgenden Aufgaben wird die Applikation **Notenkompass** aus dem ZIP-Fi
 Auch für diese Aufgaben wird die Applikation **Notenkompass** verwendet. 
 
 1. Code Analyse durchführen
-    1. Starte SonarQube mit der Konfiguration im Projekt (siehe Kapitel [Installation](../linting/installation)) und reproduziere die Code Analyse aus dem Kapitel [Code Analyse](../linting/scan). 
+    1. Starte SonarQube mit der Konfiguration im Projekt (siehe Kapitel [Installation](https://infmod.gitlab.io/m324/automation/linting/installation/index.html)) und reproduziere die Code Analyse aus dem Kapitel [Code Analyse](https://infmod.gitlab.io/m324/automation/linting/scan/index.html). 
 
     2. Automatisiere die Analyse mit einem Target `linting` im `Makefile`. Der Token darf nicht im `Makefile` stehen. 
     3. Wie hoch ist die Test Coverage? 
