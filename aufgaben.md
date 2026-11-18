@@ -75,7 +75,19 @@ Für die folgenden Aufgaben wird die Applikation **Notenkompass** aus dem ZIP-Fi
     1. Im `SubjectControllerTest` prüfen drei Tests ungültige Namen (leer, nur Leerzeichen, fehlend) mit demselben Ablauf. Fasse sie zu einem `@ParameterizedTest` zusammen. 
 
     2. Welche Testklasse ist die langsamste? Weshalb? Überlege, ob sich das ändern lässt. 
+
+        > Am langsamsten sind `GradeControllerTest` (ca. 11 s) und `GradeIntegrationTest` (ca. 10 s), alle anderen Klassen brauchen höchstens ca. 1 s. Die Zeit geht nicht in die Tests selbst, sondern in den Start des Spring-Kontexts: `GradeControllerTest` läuft als erste Spring-Testklasse und bezahlt das Aufwärmen der JVM und das Laden der Spring-Klassen. `GradeIntegrationTest` (`@SpringBootTest`) startet als Erstes den vollständigen Kontext inklusive Hibernate und H2-Datenbank. Spring speichert Kontexte mit gleicher Konfiguration zwischen, darum sind `GradeCompassApplicationTests` und `SubjectIntegrationTest` danach schnell (vor Aufgabe 5 war noch `GradeCompassApplicationTests` mit ca. 8.5 s die langsamste Klasse, weil sie damals als Erste einen Kontext startete). Verbessern lässt sich das, indem möglichst viele Tests denselben Kontext verwenden (gleiche Konfiguration, keine unterschiedlichen `@MockitoBean`s pro Klasse, gemeinsame Basisklasse), indem `@SpringBootTest` nur dort eingesetzt wird, wo es nötig ist (sonst Unit Tests oder Slices wie `@WebMvcTest`/`@DataJpaTest`), oder mit `spring.main.lazy-initialization=true` in den Test-Properties. Ganz vermeiden lässt sich der erste Kontextstart aber nicht.
+
     3. Führe `make test` aus. Wie hoch ist die Coverage nach deinen Ergänzungen? Ziel: **Line Coverage mindestens 90 %** und **Branch Coverage 100 %** in den Packages `subject` und `grade`. 
+
+        > Es laufen jetzt 75 Tests ohne Fehler.
+        >
+        > | Package   | Line Coverage              | Branch Coverage            |
+        > |-----------|----------------------------|----------------------------|
+        > | `subject` | 100 % (37 von 37 Zeilen)   | 100 % (6 von 6 Branches)   |
+        > | `grade`   | 97.1 % (34 von 35 Zeilen)  | 100 % (6 von 6 Branches)   |
+        >
+        > Das Ziel ist erreicht. Nicht abgedeckt ist nur noch der Setter `Grade.setValue`, der im Code nirgends verwendet wird.
 
 8. Zusatzaufgabe: Integration Test mit Datenbank im Container\
     Die Tests laufen mit einer In-Memory-Datenbank (H2). In Produktion wird jedoch PostgreSQL eingesetzt. Ein Integration Test soll deshalb gegen eine echte PostgreSQL-Datenbank laufen, welche für den Test in einem Container gestartet und danach wieder beendet wird. Dazu wird die Library **Testcontainers** verwendet. 

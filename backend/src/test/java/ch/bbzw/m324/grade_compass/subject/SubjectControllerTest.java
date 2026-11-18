@@ -1,6 +1,8 @@
 package ch.bbzw.m324.grade_compass.subject;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
@@ -49,34 +51,19 @@ class SubjectControllerTest {
         verify(service).create(new CreateSubjectRequest("Mathe"));
     }
 
-    @Test
-    void post_blankName_returns400AndDoesNotCallService() throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "{\"name\":\"\"}",
+            "{\"name\":\"   \"}",
+            "{}"
+    })
+    void post_invalidName_returns400AndDoesNotCallService(String body) throws Exception {
         mockMvc.perform(post("/api/subjects")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"   \"}"))
+                        .content(body))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(service);
-    }
-
-    @Test
-    void post_emptyName_returns400() throws Exception {
-        mockMvc.perform(post("/api/subjects")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"\"}"))
-                .andExpect(status().isBadRequest());
-
-        verify(service, never()).create(any());
-    }
-
-    @Test
-    void post_missingName_returns400() throws Exception {
-        mockMvc.perform(post("/api/subjects")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isBadRequest());
-
-        verify(service, never()).create(any());
     }
 
     @Test
