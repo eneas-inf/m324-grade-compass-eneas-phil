@@ -110,10 +110,28 @@ Auch für diese Aufgaben wird die Applikation **Notenkompass** verwendet.
 1. Code Analyse durchführen
     1. Starte SonarQube mit der Konfiguration im Projekt (siehe Kapitel [Installation](https://infmod.gitlab.io/m324/automation/linting/installation/index.html)) und reproduziere die Code Analyse aus dem Kapitel [Code Analyse](https://infmod.gitlab.io/m324/automation/linting/scan/index.html). 
 
+        > SonarQube mit `docker compose -f local/compose.yaml up -d sonarqube` gestartet (http://localhost:9000). Unter Administration → Security → Users einen Token erzeugt. Im Hauptverzeichnis die Datei `sonar-project.properties` angelegt (Projekt-Key `grade-compass`, Quellen und Tests von Backend und Frontend, kompilierte Klassen und Libraries, JaCoCo-Report, `sonar.coverage.exclusions=frontend/**`). Danach die Tests mit Coverage ausgeführt, die Libraries kopiert und den Scanner `sonarsource/sonar-scanner-cli` im Netzwerk `sonar-net` gestartet: `ANALYSIS SUCCESSFUL`.
+
     2. Automatisiere die Analyse mit einem Target `linting` im `Makefile`. Der Token darf nicht im `Makefile` stehen. 
+
+        > Das Target `coverage` führt `mvn test dependency:copy-dependencies` aus. Das Target `linting` hängt von `coverage` ab und startet danach den Scanner-Container. Der Token steht in der Datei `.env` (`SONAR_TOKEN=...`), die das `Makefile` mit `-include .env` einliest. `.env` ist in der `.gitignore` und wird nicht committet, als Vorlage dient `.env.example`. Fehlt der Token, bricht `make linting` mit einer Meldung ab. Ebenfalls in der `.gitignore`: `.scannerwork` und `.sonar`.
+
     3. Wie hoch ist die Test Coverage? 
+
+        > **96.8 %** (Line Coverage 96.3 %, Branch Coverage 100 %). Gemessen wird nur das Backend, weil das Frontend per `sonar.coverage.exclusions` ausgeschlossen ist. Nicht abgedeckt sind nur `GradeCompassApplication.main` (33.3 %) und `Grade.setValue` (`Grade.java` 88.9 %).
+
     4. Wie viele *Bugs*, *Vulnerabilities* und *Code Smells* meldet SonarQube mit dem Standard Quality Profile? Wo befinden sie sich? 
+
+        > Mit dem Standardprofil **Sonar way core** gibt es **0 Bugs**, **0 Vulnerabilities**, 0 Security Hotspots und **2 Code Smells**, beide im Frontend: Regel `typescript:S8786` (reguläre Ausdrücke mit super-linearer Laufzeit wegen Backtracking) in `frontend/src/app/grades/grade.service.ts` Zeile 15 und in `frontend/src/app/subjects/subject.service.ts` Zeile 10. Im Backend findet SonarQube nichts. Der leere `catch`-Block im `GradeService` (Regel `java:S108`) erscheint nicht mehr, weil er schon in Software Tests Aufgabe 4.3 entfernt wurde.
+
     5. Weise dem Projekt für alle Sprachen das Quality Profile **Sonar way comprehensive** zu und führe die Analyse erneut aus. Wie viele Befunde sind es nun im Backend und im Frontend? 
+
+        > Mit **Sonar way comprehensive** sind es insgesamt **22 Befunde** (alle Code Smells):
+        >
+        > | Teil | Befunde | Regeln |
+        > |---|---|---|
+        > | Backend | **15** | `java:S116` Feldnamen `Id`/`Comment` (3×), `java:S1135` TODO-Kommentare (2×), `java:S1128` unbenutzte Imports (2×), `java:S9438` Feld nicht `final` (3×), `java:S1068` unbenutztes Feld `unusedCounter`, `java:S106` `System.out` statt Logger, `java:S1481`/`java:S1854` unbenutzte Variable `unusedVariable` (2×), `java:S125` auskommentierter Code |
+        > | Frontend | **7** | `typescript:S8786` Regex mit Backtracking (2×), `typescript:S1128` unbenutzter Import, `typescript:S1854` nie gelesene Zuweisung (2×), `Web:S6819` `<output>` statt `role="status"`, `Web:S7927` sichtbares Label nicht im Accessible Name |
 
 2. Befunde im Backend korrigieren
     1. Gehe alle Befunde des Backends durch. Entscheide bei jedem: Wird er korrigiert oder bewusst akzeptiert? Begründe. 
