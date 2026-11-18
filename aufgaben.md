@@ -136,9 +136,28 @@ Auch für diese Aufgaben wird die Applikation **Notenkompass** verwendet.
 2. Befunde im Backend korrigieren
     1. Gehe alle Befunde des Backends durch. Entscheide bei jedem: Wird er korrigiert oder bewusst akzeptiert? Begründe. 
 
+        > | Regel | Stelle | Entscheid | Begründung |
+        > |---|---|---|---|
+        > | `java:S116` Feldname | `Grade.Id`, `Grade.Comment`, `Subject.Id` | korrigiert | Java-Konvention: Felder beginnen klein. Die Spaltennamen bleiben gleich (`id`, `comment`). |
+        > | `java:S1128` unbenutzter Import | `GradeController` (`IOException`), `GradeService` (`Map`) | korrigiert | Toter Code ohne Nutzen. |
+        > | `java:S9438` Feld nicht `final` | `GradeController.service`, `GradeService.repository`, `GradeService.unusedCounter` | korrigiert | Die Abhängigkeiten werden nur im Konstruktor gesetzt, `final` verhindert versehentliches Überschreiben. |
+        > | `java:S1068` unbenutztes Feld | `GradeService.unusedCounter` | korrigiert | Wird nie gelesen, darum entfernt. |
+        > | `java:S106` `System.out` | `GradeService.create` | korrigiert | Logger (SLF4J) verwenden: Log-Level, Format und Ziel lassen sich konfigurieren. |
+        > | `java:S1481`, `java:S1854` unbenutzte Variable | `GradeService.create` (`unusedVariable`) | korrigiert | Toter Code, entfernt. |
+        > | `java:S125` auskommentierter Code | `GradeService.average` | korrigiert | Alter Code gehört in die Git-History, nicht als Kommentar in den Code. |
+        > | `java:S1135` TODO-Kommentar | `Grade` (Datum und Gewichtung) | **akzeptiert** | Die TODOs markieren geplante Features, die noch nicht umgesetzt sind. In SonarQube auf *Accepted* gesetzt, mit Kommentar. |
+
     2. Korrigiere die Befunde. Die Tests müssen danach weiterhin erfolgreich durchlaufen. 
+
+        > Alle Befunde ausser den TODOs korrigiert. Zusätzlich die Raw Types in `GradeService.findAll` durch einen Stream mit `toList()` ersetzt und `DEFAULT_COMMENT` als `static final` deklariert. Alle 80 Tests laufen weiterhin erfolgreich.
+
     3. Führe die Analyse erneut aus. Ziel: Das Backend enthält keine Befunde mehr. 
+
+        > Nach `make linting` meldet SonarQube im Backend **0 offene Befunde**. Die zwei TODO-Befunde sind als *Accepted* markiert. Im Frontend bleiben die 7 Befunde aus Aufgabe 1.5.
+
     4. Einer der Befunde betrifft einen Fehler, den du bereits in der Aufgabe **2 Software Tests** entdeckt hast. Um welchen handelt es sich? 
+
+        > Um den leeren `catch`-Block in `GradeService.create` (Regel `java:S108`, *Nested blocks of code should not be left empty*). Er hat die Exception beim Speichern verschluckt, wie der Test in Software Tests Aufgabe 4.3 gezeigt hat. Weil der Fehler dort bereits korrigiert wurde, taucht der Befund in dieser Analyse nicht mehr auf.
 
 3. Tests oder Code Analyse?
     1. Nenne je ein Beispiel für einen Fehler, den nur ein Test findet, und einen, den nur SonarQube findet. 
