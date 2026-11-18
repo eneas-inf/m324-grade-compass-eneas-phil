@@ -93,8 +93,14 @@ Für die folgenden Aufgaben wird die Applikation **Notenkompass** aus dem ZIP-Fi
     Die Tests laufen mit einer In-Memory-Datenbank (H2). In Produktion wird jedoch PostgreSQL eingesetzt. Ein Integration Test soll deshalb gegen eine echte PostgreSQL-Datenbank laufen, welche für den Test in einem Container gestartet und danach wieder beendet wird. Dazu wird die Library **Testcontainers** verwendet. 
     1. Ergänze die notwendigen Dependencies im `pom.xml`. 
 
+        > `spring-boot-testcontainers`, `org.testcontainers:testcontainers-junit-jupiter` und `org.testcontainers:testcontainers-postgresql` im Scope `test` ergänzt. Die Versionen (Testcontainers 2.0.5) werden vom Spring Boot Parent verwaltet. Der PostgreSQL-Treiber ist bereits im Scope `runtime` vorhanden.
+
     2. Schreibe eine Testklasse `SubjectPostgresTest`, welche einen Container mit `postgres:18` startet. Teste, dass ein Fach gespeichert und wieder gelesen werden kann und dass ein doppelter Name abgelehnt wird. 
     3. Weshalb ist ein solcher Test langsamer als die bisherigen Tests? Wann lohnt er sich trotzdem? 
+
+        > Vor dem Test muss Docker einen Container starten (beim ersten Mal sogar das Image `postgres:18` herunterladen), PostgreSQL muss hochfahren und bereit sein, und zusätzlich wird der Ryuk-Container für das Aufräumen gestartet. Danach wird für diese Klasse ein eigener Spring-Kontext aufgebaut, der nicht mit den H2-Tests geteilt werden kann, und am Ende wird alles wieder gestoppt. Die Kommunikation läuft über echtes TCP statt im selben Prozess. Bei uns dauert die Klasse ca. 8 s statt unter 1 s für einen vergleichbaren H2-Test. Ausserdem braucht der Test eine laufende Docker-Umgebung.
+        >
+        > Er lohnt sich trotzdem, weil er gegen dieselbe Datenbank wie in Produktion läuft. H2 verhält sich in vielen Punkten anders als PostgreSQL (SQL-Dialekt, Datentypen, Gross-/Kleinschreibung, Constraints, Sequenzen bzw. Identity). Sinnvoll ist er besonders bei datenbankspezifischen Dingen wie Constraints, nativen Queries, Migrationen (Flyway/Liquibase), Transaktionen und Locking oder PostgreSQL-spezifischen Features. Ein solcher Test findet Fehler, die mit H2 erst in Produktion auftauchen würden. Wegen der Laufzeit setzt man nur wenige solche Tests gezielt ein, z. B. in der CI-Pipeline, und lässt die schnellen Tests weiterhin mit H2 laufen.
 
 
 ## 3 Linting
