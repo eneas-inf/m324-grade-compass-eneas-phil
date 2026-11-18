@@ -1,0 +1,158 @@
+## 2 Software Tests
+
+Für die folgenden Aufgaben wird die Applikation **Notenkompass** aus dem ZIP-File verwendet. Gearbeitet wird im Verzeichnis `backend`. Die Aufgaben bauen aufeinander auf. 
+
+1. Tests ausführen
+    1. Entpacke das ZIP-File und führe im Verzeichnis `backend` die Tests mit `mvn test` aus. Wie viele Tests werden ausgeführt? Wie viele schlagen fehl? 
+
+        > Es werden 44 Tests in 7 Testklassen ausgeführt.
+
+    2. Erstelle im Hauptverzeichnis ein `Makefile` mit dem Target `test`, welches die Tests im Backend ausführt.
+    3. Erweitere das `Makefile` um das Target `clean`, welches die von Maven erstellten Files (Verzeichnis `target`) löscht. 
+    4. Ordne die vorhandenen Testklassen einer Testart zu: Unit Test, Controller Test, Repository Test oder Integration Test. Woran erkennst du die Testart im Code? 
+
+        > 1. Unit Test-Klassen sind entweder gar nicht annotiert oder mit z.b. `@ExtendWith(MockitoExtension.class)`
+        > 2. Controller Tests sind mit `@WebMvcTest` (z.b. `@WebMvcTest(SubjectController.class)`) annotiert
+        > 3. Repository Tests sind mit `@DataJpaTest` annotiert
+        > 4. Integration Tests sind mit `@SpringBootTest` und `@AutoConfigureMockMvc` annotiert
+
+2. Test Coverage
+    1. Binde JaCoCo in das `pom.xml` ein (siehe Kapitel [Software Tests](https://infmod.gitlab.io/m324/automation/swtest/index.html)). 
+
+    2. Wie hoch sind die Line Coverage und die Branch Coverage der Packages `subject` und `grade`? 
+    3. Welche Klassen und Methoden sind nicht abgedeckt? Notiere mindestens drei Stellen. 
+
+3. Unit Tests für `SubjectService`\
+    Die Methoden `update` und `delete` des `SubjectService` sind nicht getestet. Schreibe dafür Unit Tests mit JUnit und Mockito: 
+    1. `update`: Der Name wird geändert und von Leerzeichen am Anfang und Ende befreit. 
+
+    2. `update`: Existiert die ID nicht, wird der Status **404** ausgelöst und nichts gespeichert. 
+    3. `update`: Existiert der Name bereits bei einem anderen Fach, wird der Status **409** ausgelöst und nichts gespeichert. 
+    4. `delete`: Das Fach wird gelöscht. 
+    5. `delete`: Existiert die ID nicht, wird der Status **404** ausgelöst und nichts gelöscht. 
+
+4. Unit Tests für `GradeService`
+    1. Eine Note muss zwischen 1 und 6 liegen. Teste die Grenzwerte mit einem `@ParameterizedTest`: Die Werte **1.0** und **6.0** sind gültig, die Werte **0.99** und **6.01** werden abgelehnt. 
+
+    2. Eine Note wird auf zwei Nachkommastellen gerundet. Schreibe einen Test, der dies überprüft. 
+    3. Das Repository wirft beim Speichern eine Exception (z. B. weil die Datenbank nicht erreichbar ist). Schreibe einen Test, der erwartet, dass der Fehler an den Aufrufer weitergegeben wird. Was stellst du fest? Finde die Ursache und korrigiere den Code. 
+
+5. Controller Tests
+    1. Schreibe die Klasse `GradeControllerTest` mit `@WebMvcTest`. Teste: 
+        - `POST /api/grades` mit gültigem Body liefert **201** und die erstellte Note
+        - `POST /api/grades` ohne `subjectId` oder ohne `value` liefert **400**, der Service wird nicht aufgerufen
+        - `GET /api/grades` liefert alle Noten
+
+    2. Ergänze den `SubjectControllerTest` um Tests für `PUT /api/subjects/{id}` und `DELETE /api/subjects/{id}`, jeweils für den Erfolgsfall (**200** bzw. **204**) und für eine unbekannte ID (**404**). Ein ungültiger Name bei `PUT` liefert **400**. 
+
+6. Integration Test
+    1. Schreibe die Klasse `GradeIntegrationTest` mit `@SpringBootTest`. Teste mit der echten (In-Memory-)Datenbank: 
+        - Eine Note wird erstellt und anschliessend in der Liste angezeigt. 
+        - Eine ungültige Note (Wert **7**) liefert **400** und es wird nichts gespeichert. 
+        - Eine Note mit mehr als zwei Nachkommastellen wird gerundet gespeichert. 
+
+    2. Was passiert, wenn eine Note für ein Fach erstellt wird, das gar nicht existiert? Schreibe einen Test, der das aktuelle Verhalten dokumentiert. Ist dieses Verhalten sinnvoll? Begründe. 
+
+7. Tests optimieren
+    1. Im `SubjectControllerTest` prüfen drei Tests ungültige Namen (leer, nur Leerzeichen, fehlend) mit demselben Ablauf. Fasse sie zu einem `@ParameterizedTest` zusammen. 
+
+    2. Welche Testklasse ist die langsamste? Weshalb? Überlege, ob sich das ändern lässt. 
+    3. Führe `make test` aus. Wie hoch ist die Coverage nach deinen Ergänzungen? Ziel: **Line Coverage mindestens 90 %** und **Branch Coverage 100 %** in den Packages `subject` und `grade`. 
+
+8. Zusatzaufgabe: Integration Test mit Datenbank im Container\
+    Die Tests laufen mit einer In-Memory-Datenbank (H2). In Produktion wird jedoch PostgreSQL eingesetzt. Ein Integration Test soll deshalb gegen eine echte PostgreSQL-Datenbank laufen, welche für den Test in einem Container gestartet und danach wieder beendet wird. Dazu wird die Library **Testcontainers** verwendet. 
+    1. Ergänze die notwendigen Dependencies im `pom.xml`. 
+
+    2. Schreibe eine Testklasse `SubjectPostgresTest`, welche einen Container mit `postgres:18` startet. Teste, dass ein Fach gespeichert und wieder gelesen werden kann und dass ein doppelter Name abgelehnt wird. 
+    3. Weshalb ist ein solcher Test langsamer als die bisherigen Tests? Wann lohnt er sich trotzdem? 
+
+
+## 3 Linting
+
+Auch für diese Aufgaben wird die Applikation **Notenkompass** verwendet. 
+
+1. Code Analyse durchführen
+    1. Starte SonarQube mit der Konfiguration im Projekt (siehe Kapitel [Installation](../linting/installation)) und reproduziere die Code Analyse aus dem Kapitel [Code Analyse](../linting/scan). 
+
+    2. Automatisiere die Analyse mit einem Target `linting` im `Makefile`. Der Token darf nicht im `Makefile` stehen. 
+    3. Wie hoch ist die Test Coverage? 
+    4. Wie viele *Bugs*, *Vulnerabilities* und *Code Smells* meldet SonarQube mit dem Standard Quality Profile? Wo befinden sie sich? 
+    5. Weise dem Projekt für alle Sprachen das Quality Profile **Sonar way comprehensive** zu und führe die Analyse erneut aus. Wie viele Befunde sind es nun im Backend und im Frontend? 
+
+2. Befunde im Backend korrigieren
+    1. Gehe alle Befunde des Backends durch. Entscheide bei jedem: Wird er korrigiert oder bewusst akzeptiert? Begründe. 
+
+    2. Korrigiere die Befunde. Die Tests müssen danach weiterhin erfolgreich durchlaufen. 
+    3. Führe die Analyse erneut aus. Ziel: Das Backend enthält keine Befunde mehr. 
+    4. Einer der Befunde betrifft einen Fehler, den du bereits in der Aufgabe **2 Software Tests** entdeckt hast. Um welchen handelt es sich? 
+
+3. Tests oder Code Analyse?
+    1. Nenne je ein Beispiel für einen Fehler, den nur ein Test findet, und einen, den nur SonarQube findet. 
+
+    2. Weshalb ergänzen sich die beiden Werkzeuge? 
+
+4. Zugangsdaten im Code
+    1. Ergänze im Backend im Package `ch.bbzw.m324.grade_compass` diese Klasse: 
+        ```java
+        @Configuration
+        public class AdminConfig {
+
+            private static final String PASSWORD = "Sup3rS3cret!";
+
+            public boolean isAdmin(String user, String password) {
+                return "admin".equals(user) && PASSWORD.equals(password);
+            }
+        }
+        ```
+
+    2. Führe die Analyse aus. Wie reagiert SonarQube? Welche Regel schlägt an und wie lautet das Ergebnis des Quality Gates? 
+    3. Wie lautet der Vorschlag von SonarQube zur Optimierung des Codes? 
+    4. Übernimm die Korrektur in deinem Code. Die Tests müssen weiterhin erfolgreich durchlaufen. 
+
+5. Schau dir die Regeln an, welche SonarQube für HTML nutzt. 
+    1. Wähle eine beliebige Regel und überprüfe deren Funktionalität in einem neuen Projekt. 
+
+6. Dokumentation prüfen\
+    Der Code soll gut dokumentiert werden. Die Prüfung, ob der Code mit Javadoc dokumentiert ist, soll SonarQube durchführen. Gehe dazu wie folgt vor: 
+    1. Erstelle ein neues Quality Profile für Java, welches das bestehende Profil **Sonar way core** ergänzt (*Extend*). 
+
+    2. Aktiviere für das erstellte Profil zusätzlich die Regel **Public types, methods and fields (API) should be documented with Javadoc**. 
+    3. Füge das Projekt dem neuen Quality Profile hinzu und führe die Analyse aus. Wie viele Befunde meldet SonarQube? Falls es keine sind: Was könnte der Grund sein? Schau dir die Parameter der Regel an. 
+    4. Dokumentiere die Klasse `SubjectService` vollständig und führe die Analyse erneut aus. Wie viele Befunde sind es nun noch? 
+
+
+## 4 Abhängigkeiten
+
+Auch für diese Aufgaben wird die Applikation **Notenkompass** verwendet. 
+
+1. Abhängigkeiten verstehen
+    1. Welche Probleme können auftreten, wenn beim Ausführen von Softwares die notwendigen Abhängigkeiten fehlen? 
+
+    2. Backend: Wie viele direkte Abhängigkeiten deklariert das `pom.xml`? Wie viele Libraries enthält der gesamte Abhängigkeitsbaum (`mvn dependency:tree`)? 
+    3. Weshalb haben die meisten Abhängigkeiten im `pom.xml` keine Version? Wo ist sie festgelegt? 
+    4. Was bedeuten die Scopes `runtime` und `test`? Weshalb ist die H2-Datenbank im Scope `test` und der PostgreSQL-Treiber im Scope `runtime`? 
+    5. Frontend: Was ist der Unterschied zwischen `dependencies` und `devDependencies`? Wozu dient das File `package-lock.json` und was ist der Unterschied zwischen `npm install` und `npm ci`? 
+
+2. Backend als Container\
+    Das Backend soll als Docker Image ausgeliefert werden. Die notwendigen Abhängigkeiten werden beim Erstellen des Images automatisch geladen. 
+    1. Erstelle ein `Dockerfile` im Verzeichnis `backend`. Es soll aus zwei Teilen bestehen: Im ersten Teil wird das JAR-File gebaut (Maven, JDK), im zweiten Teil wird es mit einem Image ausgeführt, das nur Java (JRE) enthält. Erstelle auch ein `.dockerignore`, welches das Verzeichnis `target` ausschliesst. Weshalb sind zwei Teile sinnvoll? Vergleiche die Grösse der Images (`docker images`). 
+
+    2. Erstelle im `Makefile` ein Target `docker`, welches das Image `grade-compass-backend:latest` erstellt. 
+    3. Starte die Datenbank mit dem Compose-File im Backend (`backend/compose.yaml`) und das Backend als Container im selben Docker-Netzwerk. Rufe `http://localhost:8080/api/subjects` auf. Wie heisst das Netzwerk und weshalb darf in der `DB_URL` nicht `localhost` stehen? 
+    4. Ändere eine Java-Datei (z. B. einen Kommentar) und erstelle das Image erneut. Welche Schritte werden aus dem Zwischenspeicher verwendet (`Using cache` bzw. `CACHED`)? Ergänze danach im `pom.xml` eine Abhängigkeit (z. B. `spring-boot-starter-actuator`) und erstelle das Image erneut. Was ändert sich? Vergleiche die Dauer der Builds. 
+    5. Erstelle ein Target `docker-clean`, welches die Container und die Images wieder entfernt. 
+
+3. Versionen nebeneinander betreiben\
+    Das bestehende Image wird als Version `1.0` bezeichnet. 
+    1. Ändere im `CreateSubjectRequest` die maximale Länge des Namens von 100 auf 50 Zeichen (`@Size(max = 50)`). Führe die Tests aus. Welcher Test schlägt fehl? Passe ihn an die neue Regel an. 
+
+    2. Erstelle ein Image `grade-compass-backend:2.0`. Starte `1.0` und `2.0` gleichzeitig (Ports 8080 und 8081). Sende an beide ein neues Fach mit einem Namen aus 60 Zeichen. Was stellst du fest? 
+    3. Version 2.0 macht Probleme. Wie gehst du auf den alten Stand zurück? 
+    4. Beide Versionen verwenden dieselbe Datenbank. Welche Probleme können entstehen, wenn Version 2.0 das Datenbankschema ändert (z. B. eine Spalte umbenennt)? 
+
+4. Zusatzaufgabe: Frontend als Container\
+    Das Frontend (Angular) soll ebenfalls als Image ausgeliefert werden. 
+    1. Erstelle im Verzeichnis `frontend` ein `Dockerfile` mit zwei Teilen: Im ersten wird die Applikation mit Node gebaut (`npm ci`, `npm run build`), im zweiten wird das Ergebnis von **nginx** ausgeliefert. 
+
+    2. Die Applikation hat mehrere Seiten (`/subjects`, `/grades`). Weshalb braucht nginx dafür eine eigene Konfiguration? 
+    3. Erstelle im `Makefile` ein Target `docker-frontend`, welches das Image erstellt. Starte den Container und rufe die Seite im Browser auf. 
