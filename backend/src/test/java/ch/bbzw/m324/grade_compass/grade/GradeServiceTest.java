@@ -2,9 +2,13 @@ package ch.bbzw.m324.grade_compass.grade;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -13,6 +17,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.assertArg;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -44,6 +49,52 @@ class GradeServiceTest {
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
 
         verify(repository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {1.0, 6.0})
+    void create_boundaryValue_isAccepted(double value) {
+        when(repository.save(any(Grade.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        GradeResponse response = service.create(new CreateGradeRequest(1L, value));
+
+        assertThat(response.value()).isEqualTo(value);
+        verify(repository).save(assertArg(g -> assertThat(g.getValue()).isEqualTo(value)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {0.99, 6.01})
+    void create_valueJustOutsideBoundary_isRejected(double value) {
+        assertThatThrownBy(() -> service.create(new CreateGradeRequest(1L, value)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        verify(repository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "4.556, 4.56",
+            "4.554, 4.55",
+            "5.1234, 5.12",
+            "3.999, 4.0"
+    })
+    void create_roundsValueToTwoDecimals(double input, double expected) {
+        when(repository.save(any(Grade.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        GradeResponse response = service.create(new CreateGradeRequest(1L, input));
+
+        verify(repository).save(assertArg(g -> assertThat(g.getValue()).isEqualTo(expected)));
+        assertThat(response.value()).isEqualTo(expected);
+    }
+
+    @Test
+    void create_repositoryThrows_propagatesException() {
+        DataAccessResourceFailureException failure = new DataAccessResourceFailureException("Database not reachable");
+        when(repository.save(any(Grade.class))).thenThrow(failure);
+
+        assertThatThrownBy(() -> service.create(new CreateGradeRequest(1L, 5.0)))
+                .isSameAs(failure);
     }
 
     @Test

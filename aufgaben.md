@@ -51,6 +51,8 @@ Für die folgenden Aufgaben wird die Applikation **Notenkompass** aus dem ZIP-Fi
     2. Eine Note wird auf zwei Nachkommastellen gerundet. Schreibe einen Test, der dies überprüft. 
     3. Das Repository wirft beim Speichern eine Exception (z. B. weil die Datenbank nicht erreichbar ist). Schreibe einen Test, der erwartet, dass der Fehler an den Aufrufer weitergegeben wird. Was stellst du fest? Finde die Ursache und korrigiere den Code. 
 
+        > Der Test schlägt fehl (`Expecting code to raise a throwable`): Es wird keine Exception geworfen, obwohl das Speichern fehlschlägt. `GradeService.create` liefert sogar eine Antwort mit `id` 0 zurück, als ob die Note gespeichert worden wäre. Ursache ist der leere `catch (Exception e) {}`-Block um `repository.save(grade)`, der den Fehler stillschweigend verschluckt. Korrektur: `try`/`catch` entfernt, `create` gibt nun direkt `GradeResponse.from(repository.save(grade))` zurück, sodass die Exception an den Aufrufer weitergegeben wird.
+
 5. Controller Tests
     1. Schreibe die Klasse `GradeControllerTest` mit `@WebMvcTest`. Teste: 
         - `POST /api/grades` mit gültigem Body liefert **201** und die erstellte Note
