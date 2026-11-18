@@ -39,8 +39,7 @@ Für die folgenden Aufgaben wird die Applikation **Notenkompass** aus dem ZIP-Fi
 
 3. Unit Tests für `SubjectService`\
     Die Methoden `update` und `delete` des `SubjectService` sind nicht getestet. Schreibe dafür Unit Tests mit JUnit und Mockito: 
-    1. `update`: Der Name wird geändert und von Leerzeichen am Anfang und Ende befreit. 
-
+    1. `update`: Der Name wird geändert und von Leerzeichen am Anfang und Ende befreit.
     2. `update`: Existiert die ID nicht, wird der Status **404** ausgelöst und nichts gespeichert. 
     3. `update`: Existiert der Name bereits bei einem anderen Fach, wird der Status **409** ausgelöst und nichts gespeichert. 
     4. `delete`: Das Fach wird gelöscht. 
