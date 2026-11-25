@@ -162,7 +162,12 @@ Auch für diese Aufgaben wird die Applikation **Notenkompass** verwendet.
 3. Tests oder Code Analyse?
     1. Nenne je ein Beispiel für einen Fehler, den nur ein Test findet, und einen, den nur SonarQube findet. 
 
+        1. Test: Fehler in der Business Logik, z. B. ein falscher Grenzwert (`value <= 6` statt `value < 6`) oder eine falsch berechnete `average`. Der Code ist sauber und kompiliert, Sonar sieht keinen Fehler, nur ein Test mit erwartetem Wert deckt ihn auf.
+        2. Sonar: Ein hartkodiertes Passwort oder eine unbenutzte Variable. Das Programm verhält sich korrekt, darum schlägt kein Test fehl, aber Sonar erkennt das Problem im Quelltext.
+
     2. Weshalb ergänzen sich die beiden Werkzeuge? 
+
+        Tests prüfen dynamisch, ob das Verhalten korrekt ist. SonarQube analysiert den Code statisch auf Bugs, Sicherheitslücken (Vulnerabilities, Hotspots) und Wartbarkeit, auch in Stellen, die kein Test ausführt (z. B. Credentials im Code). Die Coverage zeigt zudem, wo Tests fehlen, und die Tests sichern ab, dass Korrekturen aus der Analyse das Verhalten nicht verändern (wie bei den Korrekturen in Aufgabe 2.2).
 
 4. Zugangsdaten im Code
     1. Ergänze im Backend im Package `ch.bbzw.m324.grade_compass` diese Klasse: 
@@ -178,9 +183,18 @@ Auch für diese Aufgaben wird die Applikation **Notenkompass** verwendet.
         }
         ```
 
-    2. Führe die Analyse aus. Wie reagiert SonarQube? Welche Regel schlägt an und wie lautet das Ergebnis des Quality Gates? 
-    3. Wie lautet der Vorschlag von SonarQube zur Optimierung des Codes? 
-    4. Übernimm die Korrektur in deinem Code. Die Tests müssen weiterhin erfolgreich durchlaufen. 
+    2. Führe die Analyse aus. Wie reagiert SonarQube? Welche Regel schlägt an und wie lautet das Ergebnis des Quality Gates?
+
+        > Die Regel "Credentials should not be hard-codedjava:S2068" schlägt an. Das Quality Gate ist "Failed".
+
+    3. Wie lautet der Vorschlag von SonarQube zur Optimierung des Codes?
+
+        > SonarQube empfiehlt, Zugangsdaten nicht im Quellcode zu speichern, sondern in einer Konfigurationsdatei, die nicht ins Repository committet wird, in einer Datenbank oder in einem Secrets Manager. Ein bereits veröffentlichtes Passwort muss sofort geändert werden. Im Compliant-Beispiel wird das Passwort deshalb von aussen gelesen (`getEncryptedPassword()`) statt als Literal im Code zu stehen.
+
+    4. Übernimm die Korrektur in deinem Code. Die Tests müssen weiterhin erfolgreich durchlaufen.
+
+        > `AdminConfig` bekommt das Passwort per Konstruktor aus der Property `admin.password` (`@Value("${admin.password}")`). In `application.properties` steht `admin.password=${ADMIN_PASSWORD:}`, der Wert kommt also aus der Umgebungsvariable `ADMIN_PASSWORD`. Ist sie nicht gesetzt, ist das Passwort leer und `isAdmin` liefert immer `false`. In den Tests ist `admin.password=test-password` in `src/test/resources/application.properties` gesetzt, sonst findet der Kontext die Property nicht. Alle 80 Tests laufen weiterhin erfolgreich. Nach `make linting` meldet SonarQube **0 Vulnerabilities** und das Quality Gate ist wieder **Passed**.
+
 
 5. Schau dir die Regeln an, welche SonarQube für HTML nutzt. 
     1. Wähle eine beliebige Regel und überprüfe deren Funktionalität in einem neuen Projekt. 
