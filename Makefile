@@ -37,3 +37,15 @@ endif
 		-e SONAR_TOKEN=$(SONAR_TOKEN) \
 		-v "$(CURDIR):/usr/src" \
 		sonarsource/sonar-scanner-cli
+
+.PHONY:docker
+
+docker:
+	docker build -t grade-compass-backend:latest backend
+
+.PHONY:docker-clean
+
+docker-clean:
+	-docker rm -f grade-compass-backend gc-backend-1 gc-backend-2
+	cd backend && docker compose down
+	-docker rmi grade-compass-backend:latest grade-compass-backend:1.0 grade-compass-backend:2.0

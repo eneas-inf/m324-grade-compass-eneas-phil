@@ -278,18 +278,86 @@ Auch für diese Aufgaben wird die Applikation **Notenkompass** verwendet.
     Das Backend soll als Docker Image ausgeliefert werden. Die notwendigen Abhängigkeiten werden beim Erstellen des Images automatisch geladen. 
     1. Erstelle ein `Dockerfile` im Verzeichnis `backend`. Es soll aus zwei Teilen bestehen: Im ersten Teil wird das JAR-File gebaut (Maven, JDK), im zweiten Teil wird es mit einem Image ausgeführt, das nur Java (JRE) enthält. Erstelle auch ein `.dockerignore`, welches das Verzeichnis `target` ausschliesst. Weshalb sind zwei Teile sinnvoll? Vergleiche die Grösse der Images (`docker images`). 
 
+> `backend/Dockerfile` mit zwei Stages (`maven:3-eclipse-temurin-25` zum Bauen mit `mvn package -DskipTests`, `eclipse-temurin:25-jre` zum Ausführen) und `backend/.dockerignore` mit `target`. Zuerst werden nur `pom.xml` und die Abhängigkeiten (`dependency:go-offline`) kopiert, danach der Quellcode. Die Tests werden beim Image-Build übersprungen, da sie teilweise Docker brauchen.
+>
+> Zwei Teile sind sinnvoll, weil zum Bauen Maven, das volle JDK, der Quellcode und der Maven-Cache (`~/.m2`) gebraucht werden, zum Ausführen aber nur Java (JRE) und das fertige JAR. Das finale Image enthält nur den zweiten Teil. Es ist kleiner, startet schneller, hat weniger Angriffsfläche (kein Compiler, kein Maven, kein Quellcode) und enthält nichts, was nicht für den Betrieb gebraucht wird.
+>
+> | Image | Grösse |
+> |---|---|
+> | `grade-compass-backend:latest` (nur JRE + JAR, 53 MB) | 599 MB |
+> | Build-Stage (JDK + Maven + Abhängigkeiten + Quellcode, `--target build`) | 1.15 GB |
+>
+> Das finale Image ist also etwa halb so gross wie ein Image mit allem aus dem Build.
+
     2. Erstelle im `Makefile` ein Target `docker`, welches das Image `grade-compass-backend:latest` erstellt. 
+
+        > Target `docker` im `Makefile` ergänzt: `docker build -t grade-compass-backend:latest backend`. Aufruf mit `make docker`.
     3. Starte die Datenbank mit dem Compose-File im Backend (`backend/compose.yaml`) und das Backend als Container im selben Docker-Netzwerk. Rufe `http://localhost:8080/api/subjects` auf. Wie heisst das Netzwerk und weshalb darf in der `DB_URL` nicht `localhost` stehen? 
+
+> Datenbank starten: `docker compose up -d` im Verzeichnis `backend` (Container `grade-compass-postgres`). Backend im selben Netzwerk starten:
+> ```bash
+> docker run -d --name grade-compass-backend --network backend_default -p 8080:8080 -e DB_URL=jdbc:postgresql://grade-compass-postgres:5432/gcdb grade-compass-backend:latest
+> ```
+> `http://localhost:8080/api/subjects` liefert `[]` mit Status 200.
+>
+> Das Netzwerk heisst **`backend_default`**. Compose legt es automatisch an: Projektname (= Verzeichnisname `backend`) + `_default`.
+>
+> In der `DB_URL` darf nicht `localhost` stehen, weil jeder Container sein eigenes Netzwerk-Interface hat. `localhost` bedeutet dort der Container selbst, und in ihm läuft keine Datenbank. Mit `localhost` meldet das Backend `Connection to localhost:5432 refused`. Stattdessen wird der Containername (`grade-compass-postgres`) verwendet. Docker löst ihn im selben Netzwerk per DNS zur IP des Datenbank-Containers auf.
     4. Ändere eine Java-Datei (z. B. einen Kommentar) und erstelle das Image erneut. Welche Schritte werden aus dem Zwischenspeicher verwendet (`Using cache` bzw. `CACHED`)? Ergänze danach im `pom.xml` eine Abhängigkeit (z. B. `spring-boot-starter-actuator`) und erstelle das Image erneut. Was ändert sich? Vergleiche die Dauer der Builds. 
+
+        > Vorgehen: Kommentar in `GradeCompassApplication.java` ergänzen, `docker build --progress=plain .` ausführen; danach `spring-boot-starter-actuator` im `pom.xml` ergänzen und erneut bauen. Beide Änderungen habe ich danach wieder rückgängig gemacht.
+        >
+        > **Nach der Änderung der Java-Datei** (Dauer **18 s**): `CACHED` sind das Base Image, `WORKDIR /app`, `COPY pom.xml .` und `RUN mvn dependency:go-offline`. Neu ausgeführt werden `COPY src ./src`, `RUN mvn package` und `COPY --from=build ... app.jar`. Die Abhängigkeiten müssen nicht neu geladen werden, weil nur `pom.xml` sie bestimmt und diese Schichten unverändert sind.
+        >
+        > **Nach der Änderung im `pom.xml`** (Dauer **1 min 4 s**): Nur `WORKDIR /app` (und das Base Image) bleibt `CACHED`. Ab `COPY pom.xml .` wird alles neu ausgeführt: `dependency:go-offline` lädt die Abhängigkeiten neu (inklusive Actuator), danach wird kompiliert und das JAR kopiert. Der Cache wird ab der ersten geänderten Schicht ungültig.
+        >
+        > Die Reihenfolge im `Dockerfile` (zuerst `pom.xml` und Abhängigkeiten, dann `src`) macht Code-Änderungen schnell, weil die selten ändernden Abhängigkeiten im Cache bleiben.
     5. Erstelle ein Target `docker-clean`, welches die Container und die Images wieder entfernt. 
+
+        > Target `docker-clean` im `Makefile`:
+        > ```makefile
+        > docker-clean:
+        > 	-docker rm -f grade-compass-backend gc-backend-1 gc-backend-2
+        > 	cd backend && docker compose down
+        > 	-docker rmi grade-compass-backend:latest grade-compass-backend:1.0 grade-compass-backend:2.0
+        > ```
+        > Es entfernt die Backend-Container, stoppt und entfernt mit `docker compose down` die Datenbank samt Netzwerk `backend_default` (das Volume `pgdata` bleibt erhalten) und löscht die Images. Das `-` vor einem Befehl lässt `make` weiterlaufen, wenn ein Container oder Image nicht existiert. Mit `make -n docker-clean` geprüft, ausgeführt habe ich es nicht, damit das Image `1.0` erhalten bleibt.
 
 3. Versionen nebeneinander betreiben\
     Das bestehende Image wird als Version `1.0` bezeichnet. 
     1. Ändere im `CreateSubjectRequest` die maximale Länge des Namens von 100 auf 50 Zeichen (`@Size(max = 50)`). Führe die Tests aus. Welcher Test schlägt fehl? Passe ihn an die neue Regel an. 
 
+        > Schritte:
+        >
+        > 1. Das bestehende Image als Version 1.0 markieren (vor der Änderung): `docker tag grade-compass-backend:latest grade-compass-backend:1.0`
+        > 2. In `CreateSubjectRequest` `@Size(max = 100)` auf `@Size(max = 50)` ändern.
+        > 3. `make test` ausführen: von 80 Tests schlägt **1** fehl: `CreateSubjectRequestTest.nameWithExactly100Characters_isAccepted`, weil ein Name mit 100 Zeichen nun abgelehnt wird.
+        > 4. Test angepasst: `nameWithExactly50Characters_isAccepted` (50 Zeichen gültig) und `nameWith51Characters_isRejected` (51 Zeichen abgelehnt). Im `SubjectControllerTest` heisst der Test nun `post_nameLongerThan50Characters_returns400` mit 51 Zeichen. Er wäre auch mit 101 Zeichen grün geblieben.
+        > 5. `make test`: alle 80 Tests laufen wieder erfolgreich.
+
     2. Erstelle ein Image `grade-compass-backend:2.0`. Starte `1.0` und `2.0` gleichzeitig (Ports 8080 und 8081). Sende an beide ein neues Fach mit einem Namen aus 60 Zeichen. Was stellst du fest? 
+
+        > Schritte:
+        >
+        > 1. `docker build -t grade-compass-backend:2.0 backend`
+        > 2. Version 1.0 starten: `docker run -d --name gc-backend-1 --network backend_default -p 8080:8080 -e DB_URL=jdbc:postgresql://grade-compass-postgres:5432/gcdb grade-compass-backend:1.0`
+        > 3. Version 2.0 starten: `docker run -d --name gc-backend-2 --network backend_default -p 8081:8080 -e DB_URL=jdbc:postgresql://grade-compass-postgres:5432/gcdb grade-compass-backend:2.0`
+        > 4. Fach mit 60 Zeichen an beide senden: `curl -X POST localhost:8080/api/subjects -H "Content-Type: application/json" -d '{"name":"<60 mal a>"}'` (und dasselbe auf Port 8081).
+        >
+        > Beobachtung: Version **1.0** (Port 8080) akzeptiert den Namen (Status **201**), Version **2.0** (Port 8081) lehnt ihn ab (Status **400 Bad Request**). Beide Versionen laufen gleichzeitig, weil sie verschiedene Container sind und verschiedene Host-Ports verwenden. Docker-Tags erlauben es, mehrere Versionen derselben Applikation parallel zu betreiben und zu vergleichen.
     3. Version 2.0 macht Probleme. Wie gehst du auf den alten Stand zurück? 
+
+        > Schritte:
+        >
+        > 1. Den Container mit der Version 2.0 entfernen: `docker rm -f gc-backend-2`
+        > 2. Der Container mit Version 1.0 läuft weiter auf Port 8080. Wäre 2.0 bereits produktiv (z. B. als `latest`), würde man das alte Image wieder verwenden: `docker tag grade-compass-backend:1.0 grade-compass-backend:latest`, den Container entfernen und mit `grade-compass-backend:1.0` neu starten.
+        >
+        > Das geht schnell, weil das Image `1.0` mit festem Tag noch vorhanden ist und nichts neu gebaut werden muss. Darum sollte man Produktivsysteme nicht auf `latest` verlassen, sondern konkrete Versionen verwenden.
     4. Beide Versionen verwenden dieselbe Datenbank. Welche Probleme können entstehen, wenn Version 2.0 das Datenbankschema ändert (z. B. eine Spalte umbenennt)? 
+
+        > Das Zurückrollen des Images macht Änderungen an der Datenbank nicht rückgängig. Benennt 2.0 z. B. die Spalte `name` in `title` um, erwartet Version 1.0 weiterhin `name`: Lesen und Schreiben schlagen mit SQL-Fehlern fehl (Spalte existiert nicht, oder bei `ddl-auto=update` entsteht eine neue Spalte und die Daten der alten werden nicht übernommen). Während beide Versionen parallel laufen, sehen sie unterschiedliche oder inkonsistente Daten. Das Zurückrollen auf 1.0 funktioniert dann nicht mehr ohne die Datenbank ebenfalls zurückzusetzen, wobei Daten verloren gehen können.
+        >
+        > Gegenmassnahmen: Schemaänderungen rückwärtskompatibel in mehreren Schritten durchführen (*expand/contract*: erst neue Spalte ergänzen und beide beschreiben, später die alte entfernen), Migrationen mit einem Tool wie Flyway oder Liquibase versionieren statt `ddl-auto=update` zu verwenden und vor der Migration ein Backup erstellen.
 
 4. Zusatzaufgabe: Frontend als Container\
     Das Frontend (Angular) soll ebenfalls als Image ausgeliefert werden. 
