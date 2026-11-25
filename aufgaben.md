@@ -199,6 +199,36 @@ Auch für diese Aufgaben wird die Applikation **Notenkompass** verwendet.
 5. Schau dir die Regeln an, welche SonarQube für HTML nutzt. 
     1. Wähle eine beliebige Regel und überprüfe deren Funktionalität in einem neuen Projekt. 
 
+        > Gewählt: `Web:PageWithoutTitleCheck` (*"<title>" should be present in all pages*, im Profil **Sonar way core** aktiv). Regeln anschauen: **Rules** → links Filter *Language* = **HTML** (bzw. *Web*).
+        >
+        > Vorgehen:
+        >
+        > 1. Neues Verzeichnis `html-test` mit einer `index.html` ohne `<title>` im `<head>` anlegen:
+        >    ```html
+        >    <!DOCTYPE html>
+        >    <html lang="de">
+        >    <head>
+        >        <meta charset="UTF-8">
+        >    </head>
+        >    <body>
+        >        <h1>Test</h1>
+        >    </body>
+        >    </html>
+        >    ```
+        > 2. Im selben Verzeichnis die Datei `sonar-project.properties` anlegen:
+        >    ```properties
+        >    sonar.projectKey=html-test
+        >    sonar.sources=.
+        >    ```
+        > 3. Analyse im Verzeichnis `html-test` mit dem Scanner-Container im Netzwerk `sonar-net` starten (Token aus `.env`):
+        >    ```bash
+        >    docker run --rm --network sonar-net -e SONAR_HOST_URL=http://sonarqube:9000 -e SONAR_TOKEN=$SONAR_TOKEN -v "$(pwd):/usr/src" sonarsource/sonar-scanner-cli
+        >    ```
+        > 4. In SonarQube das Projekt `html-test` öffnen → **Issues**: **1 Befund** (`Web:PageWithoutTitleCheck`, `Add a <title> tag to this page.`, Zeile 3).
+        > 5. `<title>Test</title>` im `<head>` ergänzen und den Scanner erneut starten. Ergebnis: **0 Befunde**.
+        >
+        > Die Regel funktioniert also wie beschrieben. Regeln wie `Web:ImgWithoutAltCheck` sind dagegen nur in *Sonar way extended/comprehensive* aktiv und würden im Standardprofil nichts melden.
+
 6. Dokumentation prüfen\
     Der Code soll gut dokumentiert werden. Die Prüfung, ob der Code mit Javadoc dokumentiert ist, soll SonarQube durchführen. Gehe dazu wie folgt vor: 
     1. Erstelle ein neues Quality Profile für Java, welches das bestehende Profil **Sonar way core** ergänzt (*Extend*). 
@@ -223,10 +253,26 @@ Auch für diese Aufgaben wird die Applikation **Notenkompass** verwendet.
 1. Abhängigkeiten verstehen
     1. Welche Probleme können auftreten, wenn beim Ausführen von Softwares die notwendigen Abhängigkeiten fehlen? 
 
+        > Die Software kann nicht starten oder bricht später ab: Beim Ausführen treten `ClassNotFoundException`, `NoClassDefFoundError` oder andere `LinkageError` auf. Fehler zeigen sich teils erst zur Laufzeit, wenn der Code den betroffenen Pfad zum ersten Mal ausführt, oder schon beim Build (Compile-Fehler). Auch falsche Versionen verursachen Probleme (z. B. `NoSuchMethodError`), und auf einer anderen Maschine läuft die Software nur, wenn dort dieselben Abhängigkeiten vorhanden sind.
+
     2. Backend: Wie viele direkte Abhängigkeiten deklariert das `pom.xml`? Wie viele Libraries enthält der gesamte Abhängigkeitsbaum (`mvn dependency:tree`)? 
+
+        > Das `pom.xml` deklariert **11 direkte Abhängigkeiten**. Der Abhängigkeitsbaum (`mvn dependency:tree`) enthält **132 Libraries**, jede genau einmal, denn Maven wählt pro Library eine Version. Die meisten davon sind transitive Abhängigkeiten (Spring, Hibernate, Jackson, Tomcat usw.).
     3. Weshalb haben die meisten Abhängigkeiten im `pom.xml` keine Version? Wo ist sie festgelegt? 
+
+        > Die Versionen sind im `dependencyManagement` des Parents `spring-boot-starter-parent` (4.1.2, der von `spring-boot-dependencies` erbt) festgelegt. Das Management bindet die Libraries nicht selbst ein, es legt nur die Version fest, sobald eine Abhängigkeit deklariert wird. So sind alle Libraries aufeinander abgestimmt. Eine eigene `<version>` im `pom.xml` überschreibt den Wert.
     4. Was bedeuten die Scopes `runtime` und `test`? Weshalb ist die H2-Datenbank im Scope `test` und der PostgreSQL-Treiber im Scope `runtime`? 
+
+        > `runtime`: Die Abhängigkeit wird nicht zum Kompilieren, aber zur Laufzeit gebraucht (z. B. ein DB-Treiber). `test`: Die Abhängigkeit steht nur beim Kompilieren und Ausführen der Tests zur Verfügung. Sie wird nicht ins JAR verpackt und ist im Produktionscode nicht sichtbar.
+        > >
+        > > H2 ist im Scope `test`, weil sie nur als schnelle In-Memory-Datenbank für die Tests dient und nicht ausgeliefert werden soll. Der PostgreSQL-Treiber ist im Scope `runtime`, weil der Code nur die Standard-API (JPA/JDBC) verwendet und nie eine PostgreSQL-Klasse direkt. Der Treiber wird erst zur Laufzeit geladen, wird aber in Produktion gebraucht.
     5. Frontend: Was ist der Unterschied zwischen `dependencies` und `devDependencies`? Wozu dient das File `package-lock.json` und was ist der Unterschied zwischen `npm install` und `npm ci`? 
+
+        > `dependencies` (z. B. `@angular/core`, `rxjs`) werden vom Code importiert und landen beim Build als JavaScript im Bundle. `devDependencies` (z. B. `@angular/cli`, `typescript`, `eslint`, `vitest`, `prettier`) braucht man nur für Build, Lint und Tests. Sie sind nicht im ausgelieferten Bundle.
+        > >
+        > > `package-lock.json` hält die exakten Versionen aller Pakete fest, auch der transitiven, inklusive Prüfsummen. So sind Installationen wiederholbar und nachvollziehbar (z. B. in CI/CD).
+        > >
+        > > `npm install` richtet sich nach der `package-lock.json`, solange sie zu `package.json` passt. Fehlt sie oder wurde `package.json` geändert, werden passende (ggf. neuere) Versionen installiert und die Lock-Datei aktualisiert. `npm ci` löscht `node_modules`, installiert exakt nach der Lock-Datei, schreibt sie nie um und bricht ab, wenn sie nicht zu `package.json` passt. Darum wird es in CI und in Docker-Builds verwendet.
 
 2. Backend als Container\
     Das Backend soll als Docker Image ausgeliefert werden. Die notwendigen Abhängigkeiten werden beim Erstellen des Images automatisch geladen. 
