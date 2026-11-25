@@ -203,9 +203,17 @@ Auch für diese Aufgaben wird die Applikation **Notenkompass** verwendet.
     Der Code soll gut dokumentiert werden. Die Prüfung, ob der Code mit Javadoc dokumentiert ist, soll SonarQube durchführen. Gehe dazu wie folgt vor: 
     1. Erstelle ein neues Quality Profile für Java, welches das bestehende Profil **Sonar way core** ergänzt (*Extend*). 
 
+        > Profil **Javadoc** erstellt (Quality Profiles → Java → Create, *Extend* von **Sonar way core**). Es erbt die 263 Regeln des Elternprofils.
+
     2. Aktiviere für das erstellte Profil zusätzlich die Regel **Public types, methods and fields (API) should be documented with Javadoc**. 
+
+        > Regel `java:S1176` im Profil **Javadoc** aktiviert. Es sind nun 264 aktive Regeln.
     3. Füge das Projekt dem neuen Quality Profile hinzu und führe die Analyse aus. Wie viele Befunde meldet SonarQube? Falls es keine sind: Was könnte der Grund sein? Schau dir die Parameter der Regel an. 
+
+        > Das Projekt `grade-compass` dem Profil **Javadoc** zugewiesen und `make linting` ausgeführt: **0 Befunde** für `java:S1176`. Der Grund ist der Parameter `forClasses` mit dem Standardwert `**.api.**`. Die Regel prüft nur Klassen in Packages namens `api`, und solche gibt es im Projekt nicht (`ch.bbzw.m324.grade_compass.subject` usw.). Zusätzlich schliesst `exclusion` (`**.internal.**`) interne Packages aus. Nach dem Setzen von `forClasses` auf `**` (alle Klassen) meldet SonarQube **40 Befunde** in 15 Dateien, davon 6 in `SubjectService`.
     4. Dokumentiere die Klasse `SubjectService` vollständig und führe die Analyse erneut aus. Wie viele Befunde sind es nun noch? 
+
+        > Klasse, Konstruktor und die vier Methoden `create`, `findAll`, `update` und `delete` mit Javadoc versehen (Beschreibung, `@param`, `@return`, `@throws` für 404 bzw. 409). Danach meldet SonarQube noch **34 Befunde** (vorher 40), alle in anderen Klassen. `SubjectService` hat keine Befunde mehr. Das Quality Gate steht auf *Failed*, weil `new_violations` die neuen Javadoc-Befunde der übrigen Klassen zählt.
 
 
 ## 4 Abhängigkeiten
